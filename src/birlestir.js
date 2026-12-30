@@ -3,7 +3,7 @@
 const crypto = require('node:crypto')
 
 // Bilgisayara özel ayarlar eşitlenmez.
-const YEREL = new Set(['indirmeYeri', 'indirmeSor', 'ramSinir', 'vpn', 'camKucuk', 'kasaKilit', 'arka', 'arkaNo', 'cikistaSil'])
+const YEREL = new Set(['indirmeYeri', 'indirmeSor', 'ramSinir', 'vpn', 'camKucuk', 'kasaKilit', 'arka', 'arkaNo', 'arkaRenk', 'cikistaSil'])
 const sirali = (v) => (Array.isArray(v) ? v.map(sirali) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().filter((k) => v[k] !== undefined).map((k) => [k, sirali(v[k])])) : v)
 const yazi = (v) => JSON.stringify(sirali(v))
 const esit = (a, b) => yazi(a) === yazi(b)

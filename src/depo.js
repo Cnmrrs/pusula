@@ -4,9 +4,12 @@ const path = require('node:path')
 const { app } = require('electron')
 
 const VARSAYILAN = {
-  ayarlar: { motor: 'duckduckgo', kalkan: true, popupEngel: true, cerezEngelle: true, vpn: false, cikistaSil: false, sekmeleriAc: true, hizliAc: false, ramSinir: 1000, oneriAc: false, cubuk: false, hareketler: true, hareketEk: {}, otoVideo: false, indirmeSor: false, indirmeYeri: '', formDoldur: true, sifreOner: true, kasaKilit: true, siteTema: 'system', duzen: 'damla', halka: true, cam: 'tam', camHiz: 'sakin', camKucuk: false, animasyon: true, kartSira: ['hava', 'not', 'video'], siteRenk: true, yedek: true, sponsorAtla: true, camKucul: true, arka: 'harita', arkaNo: 0, eglenceYeri: 'ust', solUst: 'oto' },
+  ayarlar: { motor: 'duckduckgo', kalkan: true, popupEngel: true, cerezEngelle: true, vpn: false, cikistaSil: false, sekmeleriAc: true, hizliAc: false, ramSinir: 1000, oneriAc: false, cubuk: false, hareketler: true, hareketEk: {}, otoVideo: false, indirmeSor: false, indirmeYeri: '', formDoldur: true, sifreOner: true, kasaKilit: true, siteTema: 'system', duzen: 'damla', halka: true, cam: 'tam', camHiz: 'sakin', camKucuk: false, animasyon: true, kartSira: ['hava', 'not', 'video'], siteRenk: true, yedek: true, sponsorAtla: true, camKucul: true, arka: 'harita', arkaNo: 0, arkaRenk: null, arkaTema: true, camGun: false, sizintiBak: true, eglenceYeri: 'ust', solUst: 'oto' },
   kurulum: false,
   sonSurum: '', // yenilikleri en son gösterilen sürüm
+  odak: null, // { bitis, dk }
+  odakSite: ['youtube.com', 'instagram.com', 'tiktok.com', 'x.com', 'twitch.tv', 'reddit.com', 'facebook.com', 'netflix.com'],
+  fiyat: [], // takip edilen ürünler
   vpnSiteler: [], // yalnızca VPN üzerinden açılan sitelerin kök adları
   alanlar: [{ id: 'gunluk', ad: 'Günlük', renk: 'alaca' }, { id: 'is', ad: 'İş', renk: 'derya' }, { id: 'oyun', ad: 'Oyun', renk: 'cam' }, { id: 'muzik', ad: 'Müzik', renk: 'kor' }],
   alan: 'gunluk',

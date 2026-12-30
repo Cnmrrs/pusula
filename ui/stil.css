@@ -221,3 +221,7 @@ body { background: var(--sayfa, var(--zemin)); } #cubuk { height: 44px; padding:
 /* Açılırken, sekmeler gelene kadar */
 #acilis { position: fixed; inset: 0; z-index: 99; display: grid; place-items: center; background: #0b1f24; } #acilis svg { width: 76px; height: 76px; fill: none; stroke: #8fd3cf; stroke-width: 2; } #acilis path { fill: #8fd3cf; stroke: none; transform-origin: 32px 32px; animation: ibre 1.6s cubic-bezier(.3, 1.6, .5, 1) both; }
 @keyframes ibre { from { transform: rotate(-70deg); } to { transform: rotate(38deg); } }
+.odakSayfa { align-items: center; text-align: center; } .odakSayfa b { font: 600 72px/1 "Segoe UI Variable Display", "Segoe UI", sans-serif; font-variant-numeric: tabular-nums; color: var(--vurgu); }
+.fiyatS .fiyatD { display: flex; align-items: baseline; gap: 8px; margin-top: 3px; font-size: 14px; } .fiyatD b { font-weight: 700; font-variant-numeric: tabular-nums; } .fiyatD .dustu { color: oklch(.84 .16 150); } .fiyatD .cikti { color: var(--kotu); } .fiyatD s { font-size: 12.500px; color: var(--soluk); } .fiyatD small { display: inline; font-size: 12px; }
+.sizdiE { flex: none; align-self: center; padding: 3px 10px; border-radius: 11px; background: #c62f2a; color: #fff; font-size: 12px; font-weight: 650; }
+.acikZemin .fiyatD .dustu { color: oklch(.5 .14 150); }

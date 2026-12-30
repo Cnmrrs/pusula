@@ -120,7 +120,7 @@ module.exports = function goruntu(o) {
   })` }])
 
   return {
-    cek,
+    cek, alanSec,
     komutlar: {
       goruntu: async (tur) => {
         const wc = o.sayfa()

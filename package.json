@@ -1,7 +1,7 @@
 {
   "name": "pusula",
   "productName": "Pusula",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "Reklamsız, gizliliğe önem veren Türkçe web tarayıcısı",
   "main": "src/main.js",
   "private": true,

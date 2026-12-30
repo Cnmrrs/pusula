@@ -103,15 +103,15 @@ const PANEL = {
     if (panel !== 'sifreler') return
     const form = panelAlt.sifreEkle && sifreFormu()
     aramali(ic, 'sifreAra', `${k.liste.length} kayıtta ara`, (liste, q) => {
-      const l = k.liste.filter((x) => kucuk(`${x.host} ${x.kul}`).includes(kucuk(q)))
+      const l = k.liste.filter((x) => kucuk(`${x.host} ${x.kul}`).includes(kucuk(q))).sort((a, b) => !!b.sizdi - !!a.sizdi)
       liste.replaceChildren(...(l.length ? l.map((x) => {
-        const r = satir(x.host, x.kul || 'Kullanıcı adı yok', () => P.yap('yeniSekmede', x.koken), urlSimge(x.koken),
+        const r = satir(x.host, x.kul || 'Kullanıcı adı yok', () => P.yap('yeniSekmede', x.koken), urlSimge(x.koken), x.sizdi > 0 && el('span', { className: 'sizdiE', title: `Bu şifre sızıntı listelerinde ${x.sizdi.toLocaleString('tr')} kez görülmüş. Sitede şifreni değiştir.` }, 'Sızmış'),
           dugme('goz', 'Şifreyi göster', async () => { const s = await P.sor('kasaGoster', x.id); if (!s) return; const y = r.querySelector('small'); y.textContent = s; y.style.userSelect = 'text'; setTimeout(() => { y.textContent = x.kul || 'Kullanıcı adı yok' }, 12000) }),
           dugme('kopya', 'Şifreyi kopyala', () => P.yap('kasaKopyala', x.id)), dugme('cop', 'Kaydı sil', () => P.yap('kasaSil', x.id)))
         return r
       }) : [bos(q ? 'Eşleşen kayıt yok.' : 'Bir siteye giriş yaptığında Pusula şifreni kaydetmeyi önerir.')]))
     }, el('p', { className: 'aciklama', style: 'margin:0 8px 12px' }, k.hello ? 'Şifreler Windows hesabınla şifrelenir ve Windows Hello ile açılır.' : 'Şifreler Windows hesabınla şifrelenir. Bu bilgisayarda Windows Hello kurulu olmadığı için ek onay istenmez.'),
-    el('div', { className: 'panelUst' }, el('button', { className: 'ikincil', onclick: () => { panelAlt = { ...panelAlt, sifreEkle: !panelAlt.sifreEkle }; panelAnahtar = ''; panelCiz() } }, 'Şifre ekle'), el('button', { className: 'ikincil', onclick: () => P.yap('kasaAktar') }, 'CSV dosyasından al')), form)
+    el('div', { className: 'panelUst' }, el('button', { className: 'ikincil', onclick: () => { panelAlt = { ...panelAlt, sifreEkle: !panelAlt.sifreEkle }; panelAnahtar = ''; panelCiz() } }, 'Şifre ekle'), el('button', { className: 'ikincil', onclick: () => P.yap('kasaAktar') }, 'CSV dosyasından al'), k.liste.length > 0 && el('button', { className: 'ikincil', title: 'Şifren gönderilmez. Yalnızca özetinin ilk 5 harfi sorulur.', onclick: () => P.yap('sizintiBak') }, 'Sızıntı ara')), k.liste.some((x) => x.sizdi) && el('p', { className: 'aciklama sizdi', style: 'margin:0 8px 10px' }, `${k.liste.filter((x) => x.sizdi).length} şifren sızmış. O sitelere girip şifreni değiştir.`), form)
     ic.prepend(ust)
   }],
   gecmis: ['Geçmiş', () => 0, (ic) => aramali(ic, 'gecmisAra', 'Geçmişte ara', async (liste, q) => {
@@ -131,6 +131,15 @@ const PANEL = {
     if (suruyor && i.toplam) r.querySelector('div').append(el('progress', { max: i.toplam, value: i.alinan }))
     return r
   })] : [bos('Henüz indirilen dosya yok.')]))],
+  fiyat: ['Fiyat takibi', () => D.fiyat, (ic) => ic.replaceChildren(
+    el('p', { className: 'aciklama', style: 'margin:0 8px 12px' }, 'Pusula açıkken fiyatlara 6 saatte bir bakılır, düşünce haber verilir.'),
+    el('div', { className: 'panelUst' }, el('button', { className: 'ikincil', disabled: !aktif()?.url, onclick: () => P.yap('fiyatEkle') }, 'Açık sayfadaki ürünü ekle'), D.fiyat.length > 0 && el('button', { className: 'ikincil', onclick: () => P.yap('fiyatBak') }, 'Şimdi bak')),
+    ...(D.fiyat.length ? D.fiyat.map((u) => {
+      const f = u.fiyat - u.ilk, r = satir(u.ad, `${site(u.url)}, ${u.bakiliyor ? 'bakılıyor' : u.hata ? 'fiyat okunamadı, sayfaya bak' : 'son bakış ' + saatAdi(u.zaman)}`, () => P.yap('fiyatAc', u.id), urlSimge(u.url), dugme('yenile', 'Şimdi bak', () => P.yap('fiyatBak', u.id)), dugme('cop', 'Takibi bırak', () => P.yap('fiyatSil', u.id)))
+      r.classList.add('fiyatS')
+      r.querySelector('div').append(el('span', { className: 'fiyatD' }, el('b', { className: f < -0.005 ? 'dustu' : f > 0.005 ? 'cikti' : '' }, u.yazi), Math.abs(f) > 0.005 && el('s', {}, u.ilkYazi), u.enAz < u.fiyat - 0.005 && el('small', {}, `en düşük ${u.enAzYazi}`)))
+      return r
+    }) : [bos('Bir ürünün sayfasını aç, sonra yukarıdaki düğmeye bas.')]))],
   gorevler: ['Görev yöneticisi', () => [D.bellek.toplam], async (ic) => {
     const l = await P.sor('gorevler')
     if (panel !== 'gorevler') return
@@ -241,7 +250,7 @@ function ayarlarIcerigi() {
     return [ust, h('Bu hafta'), ozetKutu(), h('Koruma'), anahtarli('kalkan', 'Tüm reklamları engelle', 'İzleyiciler ve çerez uyarıları da engellenir.'), anahtarli('popupEngel', 'Pop-up pencereleri engelle', 'Sen tıklamadan açılan pencereler durdurulur.'), anahtarli('cerezEngelle', 'Tüm çerezleri engelle', 'Giriş yapacağın sitede camdaki site simgesinden izin ver.'), anahtarli('vpn', 'VPN (Tor ağı)', 'IP adresini gizler. Sayfalar yavaşlar, bazı siteler açılmaz.'),
       h('Yalnızca VPN ile açılan siteler'), ...(D.vpnSiteler.length ? D.vpnSiteler.map((k) => satir(k, 'Hep Tor ağından açılır', () => P.yap('yeniSekmede', 'https://' + k), ikon('kalkan'), dugme('cop', 'Listeden çıkar', () => P.yap('vpnSite', k), 'dugme hep'))) : [bos('Bir siteyi eklemek için onu aç, camdaki site simgesine bas ve “Yalnızca bu siteyi VPN ile aç” seçeneğini aç.')]),
       anahtarli('oneriAc', 'Yazarken arama önerileri', 'Adres satırına yazdıkların DuckDuckGo’ya gönderilir.'), anahtarli('cikistaSil', 'Kapatınca verileri sil', 'Geçmiş, çerezler ve önbellek silinir.'),
-      h('Şifreler'), anahtarli('sifreOner', 'Şifre kaydetmeyi öner'), anahtarli('formDoldur', 'Formlarda bilgilerimi öner', 'Ad, adres ve iletişim bilgilerini Şifreler panelinden eklersin.'), anahtarli('kasaKilit', 'Şifre kullanırken Windows Hello iste', 'Onay 5 dakika geçerli kalır.'),
+      h('Şifreler'), anahtarli('sifreOner', 'Şifre kaydetmeyi öner'), anahtarli('sizintiBak', 'Sızan şifreleri bildir', 'Haftada bir haveibeenpwned.com listesinde aranır. Şifren gönderilmez, yalnızca özetinin ilk 5 harfi sorulur.'), anahtarli('formDoldur', 'Formlarda bilgilerimi öner', 'Ad, adres ve iletişim bilgilerini Şifreler panelinden eklersin.'), anahtarli('kasaKilit', 'Şifre kullanırken Windows Hello iste', 'Onay 5 dakika geçerli kalır.'),
       h('Verileri sil'), el('div', { className: 'ayar dik' }, el('span', {}, 'Zaman aralığı'), aralikSec), g2, i2, c2, o2, el('div', { style: 'padding:8px' }, isDugme('Seçilenleri sil', () => P.yap('verileriSil', { sure: Number(aralik.value), gecmis: g.checked, indirme: i.checked, cerez: c.checked, onbellek: o.checked }), 'tehlike'))]
   }
   const a = D.alanlar.find((x) => x.id === D.alan)
@@ -253,7 +262,7 @@ function ayarlarIcerigi() {
     secimli('solUst', 'Medya denetimi', 'Çalan şarkı ya da video sağ üstte, pencere düğmelerinin yanında görünür.', [['oto', 'Otomatik'], ['kapali', 'Kapalı']]),
     secimli('eglenceYeri', 'Eğlence uygulamaları', 'Sağa sabitlenince sayfa daralır.', [['ust', 'Sitenin üstünde'], ['yan', 'Sağa sabitli']]),
     h('Ana sayfa kartları'), ...[['hava', 'Hava durumu', 'Yalnızca yazdığın şehrin yaklaşık yeri open-meteo.com’a gider.'], ['not', 'Notlar'], ['video', 'Yarım kalan video', 'Gizli sekmede izlediklerin yazılmaz.']].map(([id, ad, alt]) => el('label', { className: 'ayar' }, el('span', {}, ad, alt && el('small', {}, alt)), el('input', { type: 'checkbox', className: 'anahtar', checked: D.ayarlar.kartSira.includes(id), onchange: (e) => P.yap('ayar', { ad: 'kartSira', deger: e.target.checked ? [...D.ayarlar.kartSira, id] : D.ayarlar.kartSira.filter((x) => x !== id) }) }))),
-    h('Görünüm'), ayarSatiri('Başlangıç zemini', D.ayarlar.arka === 'foto' ? 'Kendi fotoğrafın' : 'Saate göre değişen harita', D.ayarlar.arka === 'foto' && isDugme('Harita', () => P.yap('ayar', { ad: 'arka', deger: 'harita' })), isDugme('Fotoğraf seç', () => P.yap('arkaSec'))), anahtarli('cubuk', 'Yer imleri çubuğu'), anahtarli('siteRenk', 'Cam sitenin rengini alsın', 'YouTube’da hafif kırmızı, WhatsApp’ta yeşil gibi.'), secimli('siteTema', 'Sitelerin teması', '', [['system', 'Windows gibi'], ['dark', 'Koyu'], ['light', 'Açık']]),
+    h('Görünüm'), ayarSatiri('Başlangıç zemini', D.ayarlar.arka === 'foto' ? 'Kendi fotoğrafın' : 'Saate göre değişen harita', D.ayarlar.arka === 'foto' && isDugme('Harita', () => P.yap('ayar', { ad: 'arka', deger: 'harita' })), isDugme('Fotoğraf seç', () => P.yap('arkaSec'))), D.ayarlar.arka === 'foto' && anahtarli('arkaTema', 'Renkler fotoğraftan gelsin', 'Cam ve menüler fotoğrafının rengini alır.'), anahtarli('camGun', 'Güne göre değişen cam', D.hava ? `Gündüz açık, gece koyu. ${D.hava} yağmurluysa cama damla düşer.` : 'Gündüz açık, gece koyu. Ana sayfadaki hava kartına şehrini yazarsan yağmurda cama damla düşer.'), anahtarli('cubuk', 'Yer imleri çubuğu'), anahtarli('siteRenk', 'Cam sitenin rengini alsın', 'YouTube’da hafif kırmızı, WhatsApp’ta yeşil gibi.'), secimli('siteTema', 'Sitelerin teması', '', [['system', 'Windows gibi'], ['dark', 'Koyu'], ['light', 'Açık']]),
     h('Profil ve hesap'), ayarSatiri(D.profil.liste.find((x) => x.id === D.profil.simdi)?.ad || 'Ana profil', D.hesap.ad ? `Hesap: ${D.hesap.ad}` : 'Bu profilde hesap yok, veriler yalnızca bu bilgisayarda.', isDugme('Profiller ve hesap', () => P.yap('profilKutu'))),
     h('Yedek'), anahtarli('yedek', 'Otomatik yedek', 'Her gün yer imlerin, notların, ayarların ve şifrelerin kopyalanır. Gezinti geçmişin alınmaz.'), el('div', { className: 'panelUst', style: 'padding:4px 8px' }, isDugme('Şimdi yedekle', () => P.yap('yedekAl')), isDugme('Klasörü aç', () => P.yap('yedekGoster'))), yedekKutu(),
     h('Arama'), secimli('motor', 'Arama motoru', '', D.motorlar.map((m) => [m.id, m.ad])), ozel, el('div', { style: 'padding:0 8px' }, isDugme('Arama motoru ekle', () => { ozel.hidden = !ozel.hidden; if (!ozel.hidden) ozelAd.focus() })),

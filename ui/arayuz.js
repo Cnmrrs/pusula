@@ -35,7 +35,7 @@ function yerImiCubugu() {
 // ---------- Sayfa alanı ----------
 let adresBekliyor = false
 const bolmeler = new Map()
-const bolmeIcerigi = (s) => (s.hata ? 'hata:' + s.hata : s.url ? 'sayfa' : 'baslangic:' + JSON.stringify([D.hizli, D.hizli.map((h) => (D.ikonlar[site(h.url)] || '').length)]))
+const bolmeIcerigi = (s) => (s.odakta ? 'odak' + D.odak?.bitis : s.hata ? 'hata:' + s.hata : s.url ? 'sayfa' : 'baslangic:' + JSON.stringify([D.hizli, D.hizli.map((h) => (D.ikonlar[site(h.url)] || '').length)]))
 function sayfalariCiz() {
   for (const id of bolmeler.keys()) if (!D.sekmeler.some((s) => s.id === id)) bolmeler.delete(id)
   const sirali = D.gorunenler.map((id) => {
@@ -48,7 +48,7 @@ function sayfalariCiz() {
     const anahtar = bolmeIcerigi(s)
     if (b.anahtar !== anahtar) {
       b.anahtar = anahtar
-      b.ic.replaceChildren(...(s.hata ? [hataSayfasi(s)] : s.url ? [] : [baslangicSayfasi(s)]))
+      b.ic.replaceChildren(...(s.odakta ? [odakSayfasi(s)] : s.hata ? [hataSayfasi(s)] : s.url ? [] : [baslangicSayfasi(s)]))
     }
     b.kok.classList.toggle('odak', id === D.aktif)
     return b.kok
@@ -161,6 +161,11 @@ ayirici.addEventListener('pointermove', (e) => {
   oran = Math.max(0.2, Math.min(0.8, (e.clientX - r.x) / r.width)); oranUygula()
 })
 
+function odakSayfasi(s) {
+  const b = el('b', {}), yaz = () => { const k = Math.max(0, (D.odak?.bitis || 0) - Date.now()); b.textContent = k > 60000 ? `${Math.ceil(k / 60000)} dk` : `${Math.ceil(k / 1000)} sn` }
+  yaz(); const z = setInterval(() => { if (b.isConnected) yaz(); else clearInterval(z) }, 1000)
+  return el('div', { className: 'hataSayfasi odakSayfa' }, b, el('h1', {}, 'Şimdi odak zamanı'), el('p', {}, `${site(s.url)} süre bitince kaldığı yerden açılır.`), el('button', { className: 'ikincil', onclick: () => P.yap('odakBitir') }, 'Odağı bitir'))
+}
 function hataSayfasi(s) {
   return el('div', { className: 'hataSayfasi' }, el('h1', {}, 'Sayfa açılamadı'), el('p', {}, s.hata), el('p', { className: 'aciklama' }, s.url),
     el('button', { className: 'ana', onclick: () => P.yap('git', { id: s.id, girdi: s.url }) }, 'Yeniden dene'))

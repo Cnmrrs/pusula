@@ -53,9 +53,29 @@ module.exports = function kasa(o) {
   function ekle(koken, kul, sifre) {
     yukle()
     const v = k.liste.find((x) => x.koken === koken && x.kul === kul)
-    if (v) { v.sifre = kilitle(sifre); v.zaman = Date.now(); return false }
+    if (v) { v.sifre = kilitle(sifre); v.zaman = Date.now(); delete v.sizdi; return false }
     k.liste.push({ id: crypto.randomUUID(), koken, kul, sifre: kilitle(sifre), zaman: Date.now() })
     return true
+  }
+
+  // Yeni şifre ya da haftada bir bütün kasa. Yalnızca özetin ilk 5 harfi gider (sizinti.js).
+  let bakiliyor = false
+  async function sizinti({ elle = false, yalniz = null } = {}) {
+    if (bakiliyor || (!elle && !o.ayar('sizintiBak'))) return
+    const l = yukle().liste.filter((x) => !yalniz || yalniz(x))
+    if (!l.length) return elle ? o.not('Kayıtlı şifre yok.') : undefined
+    bakiliyor = true
+    if (elle) o.not('Şifrelerin sızıntı listelerinde aranıyor.', 20000)
+    try {
+      const acikl = l.map((x) => [x, coz(x.sifre)]), s = await require('./sizinti').bak(acikl.map((x) => x[1]), o.getir)
+      const yeni = acikl.filter(([x, m]) => s.get(m) > 0 && !x.sizdi && coz(x.sifre) === m).map(([x]) => x)
+      for (const [x, m] of acikl) { const n = s.get(m); if (n) x.sizdi = n; else delete x.sizdi }
+      if (!yalniz) k.sizintiZaman = Date.now()
+      yaz()
+      const hepsi = k.liste.filter((x) => x.sizdi).length
+      if (elle && !hepsi) o.not('Kayıtlı şifrelerin hiçbiri bilinen sızıntılarda yok.')
+      else if (elle || yeni.length) { if (elle) o.not('Arama bitti.', 1500); o.sizdi({ adet: elle ? hepsi : yeni.length, siteler: (elle ? k.liste.filter((x) => x.sizdi) : yeni).slice(0, 3).map((x) => hostAl(x.koken)) }) }
+    } catch (e) { console.error('Sızıntı', e.message); if (elle) o.not('Sızıntı listesine ulaşılamadı. Sonra yeniden dene.') } finally { bakiliyor = false }
   }
 
   // CSV: tırnaklı alanlar ve alan içi satır sonları olabilir.
@@ -85,7 +105,8 @@ module.exports = function kasa(o) {
   }
 
   const komutlar = {
-    kasaKaydet: () => { if (aday) { ekle(aday.koken, aday.kul, aday.sifre); aday = null; yaz(); o.not('Şifre kaydedildi.') } },
+    kasaKaydet: () => { if (aday) { const { koken, kul, sifre } = aday; ekle(koken, kul, sifre); aday = null; yaz(); o.not('Şifre kaydedildi.'); sizinti({ yalniz: (x) => x.koken === koken && x.kul === kul }) } },
+    sizintiBak: () => sizinti({ elle: true }),
     kimlikKaydet: (v) => {
       yukle().kimlikler ??= []
       const y = Object.fromEntries(ALANLAR.map((a) => [a, String(v?.[a] || '').trim().slice(0, 200)]))
@@ -98,7 +119,7 @@ module.exports = function kasa(o) {
     formDoldur: (id) => { const v = yukle().kimlikler?.find((x) => x.id === id), hedef = o.hedef(); if (v && hedef) hedef.send('form-doldur', { koken: kokenAl(hedef.getURL()), v }) },
     kasaVazgec: () => { aday = null },
     kasaAsla: () => { if (aday) { yukle().asla.push(hostAl(aday.koken)); aday = null; yaz() } },
-    kasaEkle: ({ url, kul, sifre }) => { const koken = kokenAl(String(url)); if (!koken || !sifre) return o.not('Site adresi ve şifre gerekli.'); ekle(koken, String(kul || ''), String(sifre)); yaz() },
+    kasaEkle: ({ url, kul, sifre }) => { const koken = kokenAl(String(url)); if (!koken || !sifre) return o.not('Site adresi ve şifre gerekli.'); ekle(koken, String(kul || ''), String(sifre)); yaz(); sizinti({ yalniz: (x) => x.koken === koken && x.kul === String(kul || '') }) },
     kasaSil: async (id) => { const v = yukle().liste.find((x) => x.id === id); if (v && await o.sor(`${hostAl(v.koken)} kaydı silinsin mi?`, 'Bu şifre geri getirilemez.', 'Sil')) { k.liste = k.liste.filter((x) => x.id !== id); yaz() } },
     kasaKopyala: async (id) => {
       const v = yukle().liste.find((x) => x.id === id)
@@ -134,8 +155,10 @@ module.exports = function kasa(o) {
   }
   return {
     komutlar, csvAl,
+    // Açılıştan sonra çağrılır: haftada bir bakar. Kasa boşsa dosya yazılmaz.
+    haftalik: () => { if (o.ayar('sizintiBak') && fs.existsSync(dosya) && Date.now() - (yukle().sizintiZaman || 0) > 7 * 86400000) return sizinti() },
     kimlikler: () => yukle().kimlikler || [],
-    liste: async () => ({ hello: await helloVar(), bozuk, liste: yukle().liste.map((x) => ({ id: x.id, koken: x.koken, host: hostAl(x.koken), kul: x.kul })).sort((a, b) => a.host.localeCompare(b.host, 'tr')) }),
+    liste: async () => ({ hello: await helloVar(), bozuk, bakildi: yukle().sizintiZaman || 0, liste: yukle().liste.map((x) => ({ id: x.id, koken: x.koken, host: hostAl(x.koken), kul: x.kul, sizdi: x.sizdi || 0 })).sort((a, b) => a.host.localeCompare(b.host, 'tr')) }),
     goster: async (id) => { const v = yukle().liste.find((x) => x.id === id); return v && await ac() ? coz(v.sifre) : null },
     // Sayfadaki şifre alanına girildi.
     odak: (url, yeni) => { const koken = kokenAl(url); if (!uygunMu(koken)) return null; const l = bul(koken).map((x) => ({ id: x.id, kul: x.kul, host: hostAl(x.koken) })); return l.length || yeni ? { liste: l, yeni: yeni && !l.length } : null },

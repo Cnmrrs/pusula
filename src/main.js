@@ -1,7 +1,7 @@
 if (process.argv.includes('--isit')) return require('./isit').calis()
 const path = require('node:path')
 const { fileURLToPath, pathToFileURL } = require('node:url')
-const { app, BrowserWindow, WebContentsView, Menu, MenuItem, clipboard, dialog, ipcMain, nativeImage, nativeTheme, screen, session, shell } = require('electron')
+const { app, BrowserWindow, WebContentsView, Menu, MenuItem, clipboard, dialog, ipcMain, nativeImage, nativeTheme, net, Notification, screen, session, shell } = require('electron')
 const fs = require('node:fs')
 const { MOTORLAR, coz, ara, webMi } = require('./adres')
 const imlec = require('./imlec')
@@ -205,7 +205,7 @@ function oturumKur(ses, gizli, serbest = cerezSerbest) {
   // Normal sekmelerdeki karar saklanır, gizli sekmelerinki kapanınca unutulur.
   const izinAl = (kaynak, izin) => (gizli === true ? izinler.get(anahtar(kaynak, izin)) : veri.siteIzin[anahtar(kaynak, izin)])
   // Cam arayüz açık sekmenin görüntüsünü alabilsin. İzin yakalanan sayfa adına istenir, yalnızca cam o sayfayı istediği anda verilir.
-  const camMi = (wc, izin) => izin === 'display-capture' && penler.some((p) => p.cam.bekleniyor(wc))
+  const camMi = (wc, izin) => izin === 'display-capture' && (penler.some((p) => p.cam.bekleniyor(wc)) || isci.bekleniyor(wc))
   ses.setPermissionCheckHandler((wc, izin, kaynak) => SERBEST.has(izin) || camMi(wc, izin) || izinAl(kaynak, izin) === true)
   ses.setPermissionRequestHandler(async (wc, izin, cb, ayrinti) => {
     if (SERBEST.has(izin) || camMi(wc, izin)) return cb(true)
@@ -385,6 +385,7 @@ function viewBagla(s, view) {
   }
   dinle('did-start-loading', () => { s.yukleniyor = true; tazele() })
   dinle('did-stop-loading', () => { s.yukleniyor = false; setTimeout(() => onizle(s), 900); if (!s.baslik && !s.hata && !wc.isDestroyed()) s.baslik = wc.getTitle(); tazele() })
+  dinle('media-started-playing', () => { if (s.odakta) { s.odakta = false; odakSus(s) } })
   dinle('did-start-navigation', (d) => {
     if (!d.isMainFrame || d.isSameDocument) return
     s.hata = ''
@@ -395,6 +396,7 @@ function viewBagla(s, view) {
   })
   dinle('did-navigate', (_e, url) => {
     video.sponsor(wc, url)
+    s.odakta = false; if (webMi(url)) s.url = url; odakSus(s)
     if (Pn.aktif === s.id) oneriKapat()
     gezintiGecisi(s, 420)
     if (s.suda && Pn.aktif === s.id) { s.suda = false; const p = su(); setTimeout(() => p.cam?.yolla('gecisBas'), 220) }
@@ -436,8 +438,8 @@ function viewBagla(s, view) {
   dinle('audio-state-changed', (e) => { s.sesli = e.audible; bildir() })
   dinle('focus', () => { if (Pn.aktif !== s.id && gorunenler().includes(s.id)) { Pn.aktif = s.id; bildir() } })
   dinle('found-in-page', (_e, r) => olay('bulundu', { sira: r.activeMatchOrdinal, toplam: r.matches }))
-  dinle('enter-html-full-screen', () => { Pn.tamEkran = s.id; Pn.win.setFullScreen(true); yerlestir(); oturt() })
-  dinle('leave-html-full-screen', () => { Pn.tamEkran = null; Pn.win.setFullScreen(false); yerlestir(); oturt() })
+  dinle('enter-html-full-screen', () => { Pn.tamEkran = s.id; Pn.win.setFullScreen(true); yerlestir(); oturt(); ses.tamEkran() })
+  dinle('leave-html-full-screen', () => { Pn.tamEkran = null; Pn.win.setFullScreen(false); yerlestir(); oturt(); ses.tamEkran() })
   dinle('context-menu', (_e, p) => sagMenu(s, p))
   wc.on('will-prevent-unload', (e) => {
     if (s.view !== view) return e.preventDefault()
@@ -640,6 +642,7 @@ function sekmeKapat(id, zorla = false) {
     if (v.webContents && !v.webContents.isDestroyed()) isciyleKapat(v.webContents)
   }
   const efektli = Pn.aktif === id && !esi && !(penler.length > 1 && !sekmeler.some((x) => x.pen === s.pen))
+  ses.sekmeKapandi(s)
   if (canli(s)) v.webContents.setAudioMuted(true)
   if (efektli) sekmeGecisi(true, birak)
   if (efektli && Pn.gecisBekle) setTimeout(birak, 260); else birak()
@@ -718,7 +721,7 @@ function yerlestir() {
       continue
     }
     const yuzen = eglence.acikKimlik() === s.id && eglence.yuzen(), a = yuzen ? Pn.uygYer : Pn.alanlar.find((x) => x.id === s.id)
-    const goster = !!(a && s.url && !s.hata && (gorunenler().includes(s.id) || eglence.acikKimlik() === s.id))
+    const goster = !!(a && s.url && !s.hata && !(typeof s.id === 'number' && odak.engelli(s.url)) && (gorunenler().includes(s.id) || eglence.acikKimlik() === s.id))
     if (goster) {
       s.view.setBorderRadius(yuzen ? 18 : a.w >= Pn.win.getContentSize()[0] - 1 ? 0 : 14)
       s.view.setBounds({ x: Math.round(a.x), y: Math.round(a.y), width: Math.round(a.w), height: Math.round(a.h) })
@@ -738,11 +741,12 @@ function durumYap(tam) {
   const izinKaynak = s?.gizli ? Object.fromEntries(izinler) : veri.siteIzin
   const d = {
     pencere: { no: Pn.no, gizli: Pn.gizli }, digerPen: penler.filter((p) => p !== su() && p.gizli === Pn.gizli).map((p) => ({ no: p.no, ad: penAdi(p), sekmeler: sekmeler.filter((s) => s.pen === p).map(({ id, url, baslik, ikon, gizli, uykuda }) => ({ id, url, baslik, ikon, gizli, uykuda })) })),
-    sekmeler: sekmeler.filter((s) => s.pen === su()).map(({ view, kayit, pdf, pen, ceviriIsi, ...s }) => ({ ...s, pdf: pdf && { ad: pdf.ad, kirli: pdf.kirli }, kalkansiz: veri.kalkansiz.includes(host(s.url)), cerezli: cerezliMi(kalkan.kok(s.url)) })),
+    sekmeler: sekmeler.filter((s) => s.pen === su()).map(({ view, kayit, pdf, pen, ceviriIsi, ...s }) => ({ ...s, pdf: pdf && { ad: pdf.ad, kirli: pdf.kirli }, kalkansiz: veri.kalkansiz.includes(host(s.url)), cerezli: cerezliMi(kalkan.kok(s.url)), odakta: odak.engelli(s.url) })),
     aktif: Pn.aktif, bolme: Pn.bolme, gorunenler: gorunenler(), eglence: eglence.durum(), alanlar: veri.alanlar, alan: Pn.alan, kurulum: veri.kurulum,
     ayarlar: veri.ayarlar, hizli: veri.hizli, profil: profiller.durum(), hesap: hesap.durum(), video: veri.video.find((v) => !sekmeler.some((s) => s.url === v.url)) || null, hava: veri.hava?.ad || '', okuma: veri.okuma, siteUyg: veri.siteUyg, yerImiSurum: imSurum, kapanan: kapananlar.length,
     notlar: veri.notlar, notluUrl: veri.notlar.map((n) => n.url).filter(Boolean),
     siteIzin: Object.fromEntries(Object.entries(izinKaynak).filter(([k]) => k.startsWith(onek)).map(([k, v]) => [k.slice(onek.length), v])),
+    odak: odak.acik(), odakSite: veri.odakSite, kayit: kayit.durum(), fiyat: fiyat.liste(),
     guncel: guncelle.durum(), hareketler: hareket.liste(veri.ayarlar.hareketEk), hareketIsler: hareket.isler,
     motorlar: Object.entries(MOTORLAR).map(([id, m]) => ({ id, ad: m.ad })),
     bellek: bellek.durum(), eklentiler: eklentiler.liste(), eklentiSabit: veri.eklentiSabit, uygSabit: veri.uygSabit, kuruluyor: eklentiler.kuruluyor(),
@@ -793,7 +797,8 @@ const videoKucult = (s, sesli = true) => s.view.webContents.executeJavaScript(PI
 
 const yanlar = { pencere: () => Pn.win, sayfa: () => { const s = A(); return s?.url && !s.hata ? wcA() : null }, sor: (...a) => soruSor(...a), not: (m, sure) => not(m, sure) }
 let kasaHedef = null
-const kasa = require('./kasa')({ ...yanlar, ayar: (k) => veri.ayarlar[k], hedef: () => (kasaHedef && !kasaHedef.isDestroyed() ? kasaHedef : null), degisti: () => olayHepsi('sifrelerDegisti') })
+const kasa = require('./kasa')({ ...yanlar, ayar: (k) => veri.ayarlar[k], hedef: () => (kasaHedef && !kasaHedef.isDestroyed() ? kasaHedef : null), degisti: () => olayHepsi('sifrelerDegisti'), getir: (u, a) => session.fromPartition(NORMAL).fetch(u, a),
+  sizdi: ({ adet, siteler }) => { const p = pencereler.normal(); p?.cam.kart('sizinti', { tur: 'sizinti', sagda: true, veri: { adet, siteler }, kapaninca: (c) => { if (c?.ac) p.cam.yolla('panel', { ad: 'sifreler' }) } }) } })
 const goruntu = require('./goruntu')({ ...yanlar, yayin: (v) => Pn.cam.duraklat(!v), kapat: () => { Pn.cam.yolla('notKapat'); Pn.katman.kapat() }, goster: (v) => { Pn.cam.yolla('notKapat'); Pn.katman.ac({ tur: 'goruntu', sagda: true, x: Pn.win.getContentSize()[0] - 10, y: 56, veri: v, sure: 12000 }) } })
 const okuma = require('./okuma')({ ...yanlar, url: () => A()?.url || '', git: (u) => git(A(), u) })
 const ekler = require('./ekler')({ ...yanlar, veri, kaydet, sekme: () => A(), sekmeler: () => sekmeler, alan: () => Pn.alan, alanSekmeleri, alanSec, sekmeKapat, alandanCik: (id) => { for (const p of penler) if (p.alan === id) ic(p, alanSec, veri.alanlar[0].id) }, yeniSekmede: (u) => KOMUT.yeniSekmede(u), imDegisti: () => { imSurum++ } })
@@ -916,12 +921,49 @@ sayfadan('halka', (e, v) => {
 })
 const hareket = require('./hareket')
 const guncelle = require('./guncelle')({ bildir: () => bildir(), not: (m) => not(m), vekil: async () => (veri.ayarlar.vpn ? { proxyRules: await vpn.adres() } : { mode: 'system' }) })
+const zekaKlasor = [path.join(__dirname, '..', 'zeka')].find((k) => fs.existsSync(path.join(k, 'model'))) || path.join(path.dirname(yerles.profilKok), 'zeka')
 const zeka = require('./zeka')({
-  klasor: [path.join(__dirname, '..', 'zeka')].find((k) => fs.existsSync(path.join(k, 'model'))) || path.join(path.dirname(yerles.profilKok), 'zeka'), not: (m) => not(m), vpnAcik: () => veri.ayarlar.vpn, pencereler: () => penler, getir: (u, a) => session.fromPartition('indirici').fetch(u, a),
+  klasor: zekaKlasor, not: (m) => not(m), vpnAcik: () => veri.ayarlar.vpn, pencereler: () => penler, getir: (u, a) => session.fromPartition('indirici').fetch(u, a),
   su, bul: (id) => bul(id), canli: (s) => canli(s), aktif: (p) => p.aktif, sekmeler: (p) => sekmeler.filter((s) => s.pen === p), sonNo: () => sayac,
   coz: (g) => coz(g, veri.ayarlar.motor), aramaMi: (u) => u.startsWith(ara('', veri.ayarlar.motor)),
   sekmeAc: (p, url) => ic(p, () => { const s = sekmeAc({ url }); viewHazirla(s); return s }), git: (p, s, url) => ic(p, git, s, url, false), sekmeSec: (p, id) => ic(p, sekmeSec, id),
   sorCam: (p, v) => camSor(p, v), yolla: (p, v) => { if (penler.includes(p) && !p.win.isDestroyed()) p.cam.yolla('zeka', v) }
+})
+// Konuşma tanıma, ekran kaydı, odak modu ve fiyat takibi
+const isci = require('./isci')
+const ses = require('./ses')({
+  klasor: zekaKlasor, su, not: (m) => not(m), vpnAcik: () => veri.ayarlar.vpn, pencereler: () => penler, getir: (u, a) => session.fromPartition('indirici').fetch(u, a), canli: (s) => canli(s),
+  aktif: () => { const s = A(); return canli(s) && s.url && !s.hata ? s : null }, sorCam: (p, v) => camSor(p, v), yolla: (p, v) => { if (penler.includes(p) && !p.win.isDestroyed()) p.cam.yolla('ses', v) }
+})
+const kayit = require('./kayit')({
+  ...yanlar, su, aktif: () => A(), canli: (s) => canli(s), alanSec: goruntu.alanSec, degisti: () => bildir(), kapat: () => { Pn.cam.yolla('notKapat'); Pn.katman.kapat() },
+  goster: (p, v) => { if (penler.includes(p) && !p.win.isDestroyed()) p.cam.kart('kutu', { tur: 'kayitBitti', sagda: true, veri: v, sure: 15000 }) }
+})
+const odak = require('./odak')({
+  veri, kaydet, kok: (u) => kalkan.kok(u) || '', degisti: () => { odakUygula(); bildir() },
+  bitti: (dk) => {
+    const p = pencereler.normal()
+    if (Notification.isSupported() && !BrowserWindow.getFocusedWindow()) new Notification({ title: 'Odak süresi bitti', body: `${dk} dakikayı tamamladın. Siteler yeniden açıldı.` }).show()
+    p?.cam.kart('odak', { tur: 'odakBitti', veri: { dk }, sure: 60000, kapaninca: (c) => { if (c?.dk) ic(p, KOMUT.odakBasla, c.dk) } })
+  }
+})
+// Odaktayken engelli sitenin sayfası gizlenir ve susar, süre bitince olduğu gibi geri gelir.
+function odakSus(s) {
+  const e = odak.engelli(s.url)
+  if (!canli(s) || e === !!s.odakta) { s.odakta = e; return }
+  s.odakta = e
+  s.view.webContents.setAudioMuted(e || !!s.sessiz)
+  if (e) s.view.webContents.executeJavaScript("document.querySelectorAll('video,audio').forEach((v) => v.pause()); document.pictureInPictureElement && document.exitPictureInPicture(); 0").catch(() => {})
+}
+function odakUygula() { for (const s of sekmeler) odakSus(s); for (const p of penler) if (!p.win.isDestroyed()) ic(p, yerlestir) }
+const fiyat = require('./fiyat')({
+  veri, kaydet, degisti: () => bildir(), not: (m) => not(m), internetVar: () => net.isOnline(),
+  gorunumAc: () => { const v = new WebContentsView({ webPreferences: { partition: NORMAL, ...SAYFA, plugins: false, images: false, backgroundThrottling: false } }); v.setBounds({ x: 0, y: 0, width: 1280, height: 900 }); return v },
+  dustu: (u, once) => {
+    const p = pencereler.normal(), ac = () => { const q = pencereler.normal(); if (!q) return; penOne(q); ic(q, () => { git(sekmeAc(), u.url) }) }, v = { ad: u.ad, once: fiyat.yazi(once, u.para), simdi: fiyat.yazi(u.fiyat, u.para), enAz: u.fiyat <= u.enAz }
+    if (Notification.isSupported() && !BrowserWindow.getFocusedWindow()) { const b = new Notification({ title: `Fiyat düştü: ${v.simdi}`, body: `${u.ad}\nÖnce ${v.once} idi.` }); b.on('click', ac); b.show() }
+    p?.cam.kart('fiyat', { tur: 'fiyatDustu', sagda: true, veri: v, kapaninca: (c) => { if (c?.ac) ac() } })
+  }
 })
 sayfadan('hareket', (e, v) => {
   const s = sekmeler.find((x) => canli(x) && x.view.webContents === e.sender)
@@ -1040,7 +1082,7 @@ const KOMUT = {
     for (let i = kapananlar.length - 1; i >= 0; i--) { const x = kapananlar[i]; if (x.sekmeler) { x.sekmeler = x.sekmeler.filter((s) => !ayni(s.url)); if (!x.sekmeler.length) kapananlar.splice(i, 1) } else if (ayni(x.url)) kapananlar.splice(i, 1) }
     veri.kapananPen = kapananlar.filter((x) => x.sekmeler)
     veri.gecmis = veri.gecmis.filter((g) => !ayni(g.url)); depo.yaz('gecmis')
-    veri.video = veri.video.filter((v) => !ayni(v.url))
+    veri.video = veri.video.filter((v) => !ayni(v.url)); veri.fiyat = veri.fiyat.filter((v) => !ayni(v.url))
     veri.cerezli = veri.cerezli.filter((x) => x !== k); cerezGecici.delete(k); cerezSoruldu.delete(k)
     for (const a of Object.keys(veri.siteIzin)) { const h = a.split('|')[1]; if (h && kalkan.kok('https://' + h) === k) delete veri.siteIzin[a] }
     for (const p of [NORMAL, NORMAL_VPN]) {
@@ -1064,6 +1106,21 @@ const KOMUT = {
     if (!u) return
     menuAc([m('Aç', () => KOMUT.uygAc(id), eglence.acikKimlik() !== 'u:' + id), m(sabit ? 'Sağ üstten kaldır' : 'Sağ üste sabitle', () => KOMUT.uygSabitle(id)), ...(u.url ? [m('Durdur', () => KOMUT.uygDurdur(id), eglence.canlilar().some((c) => c.id === 'u:' + id))] : []), { type: 'separator' }, m('Kaldır', () => KOMUT.uygKaldir(id))], Pn.win)
   },
+  // Karekod bu bilgisayarda çizilir, adres hiçbir yere gönderilmez.
+  karekod: () => { if (webMi(A()?.url)) Pn.cam.ac('karekod', { capa: 'pencere' }); else not('Önce göndereceğin sayfayı aç.') },
+  odakKutu: () => Pn.cam.ac('odak', { capa: 'pencere' }),
+  fiyatEkle: async () => {
+    const s = A(), wc = wcA(), pen = su()
+    if (!wc || !webMi(s.url) || s.hata) return not('Önce ürünün sayfasını aç.')
+    if (s.gizli) return not('Gizli sekmede fiyat takibi yapılmaz.')
+    if (vpnSite(s.url)) return not('Yalnızca VPN ile açılan sitelerde fiyat takibi çalışmaz.')
+    if (veri.fiyat.some((x) => x.url === s.url)) return not('Bu ürünü zaten takip ediyorsun.')
+    const url = s.url, v = await fiyat.oku(wc)
+    if (!v) return not('Bu sayfada fiyat bulunamadı. Ürünün kendi sayfasını açıp yeniden dene.')
+    if ((await camSor(pen, { ikon: 'etiket', baslik: `${fiyat.yazi(v.fiyat, v.para)} düşünce haber vereyim mi?`, alt: `${v.ad.slice(0, 90)}. Fiyata Pusula açıkken 6 saatte bir bakılır.`, evet: 'Takip et', hayir: 'Vazgeç' })).evet && fiyat.ekle(url, v)) ic(pen, not, 'Takibe alındı. Hepsi Fiyat takibi panelinde.')
+  },
+  fiyatAc: (id) => { const u = veri.fiyat.find((x) => x.id === id); if (u) git(sekmeAc(), u.url) },
+  ...ses.komutlar, ...kayit.komutlar, ...odak.komutlar, ...fiyat.komutlar,
   yeniliklerAc: () => yeniGoster(true), ...guncelle.komutlar, ...zeka.komutlar, zekaAc: () => { if (Pn.cam.gorunur()) Pn.cam.yolla('zekaAc', {}); else not('Yardımcı, cam görünümde çalışır.') },
   ...eglence.komutlar, ...kasa.komutlar, ...goruntu.komutlar, ...okuma, ...ekler.komutlar, ...siteUyg.komutlar, ...Object.fromEntries(CAM_KOMUT.map((ad) => [ad, (v) => Pn.cam.komutlar[ad]?.(v)])),
   halkaAc: ({ x, y }) => { if (veri.ayarlar.halka) Pn.cam.yolla('halka', { asama: 'ac', sabit: true, x: Number(x) || 0, y: Number(y) || 0 }) },
@@ -1195,7 +1252,7 @@ const KOMUT = {
   yenile: () => { const s = A(); if (s?.hata) git(s, s.url, true, true); else { suIndir(s); wcA()?.reload() } },
   zorlaYenile: () => { suIndir(A()); wcA()?.reloadIgnoringCache() },
   dur: () => wcA()?.stop(),
-  sessiz: (id) => { const s = bul(id); if (canli(s)) { s.sessiz = !s.sessiz; s.view.webContents.setAudioMuted(s.sessiz) } },
+  sessiz: (id) => { const s = bul(id); if (canli(s)) { s.sessiz = !s.sessiz; s.view.webContents.setAudioMuted(s.sessiz || !!s.odakta) } },
   bol: () => {
     if (Pn.bolme && gorunenler().length === 2) { Pn.bolme = null; return }
     const sol = Pn.aktif
@@ -1301,6 +1358,7 @@ const KOMUT = {
     if (!Object.hasOwn(veri.ayarlar, ad)) return
     veri.ayarlar[ad] = deger
     if (ad === 'hizliAc') require('./isit').ayarla(deger)
+    if (ad === 'sizintiBak' && deger) kasa.haftalik()
     if (ad === 'siteTema') nativeTheme.themeSource = deger
     if (ad === 'vpn') { await vpnUygula(); if (!deger) { for (const s of sekmeler) if (s.hata && canli(s)) git(s, s.url, false, true); eglence.yenidenDene() } }
     if (ad === 'cerezEngelle' && deger) await cerezSupur()
@@ -1331,8 +1389,9 @@ function arkaKoy(f) {
   if (g.isEmpty()) return not('Bu fotoğraf açılamadı.')
   if (g.getSize().width > 2200) g = g.resize({ width: 2200, quality: 'best' })
   fs.writeFileSync(path.join(app.getPath('userData'), 'arka.jpg'), g.toJPEG(86))
-  Object.assign(veri.ayarlar, { arka: 'foto', arkaNo: Date.now() }); kaydet(); bildir()
+  Object.assign(veri.ayarlar, { arka: 'foto', arkaNo: Date.now(), arkaRenk: fotoRengi(g) }); kaydet(); bildir()
 }
+const fotoRengi = (g) => require('./renk').baskin(g.resize({ width: 64, height: 64, quality: 'good' }).toBitmap())
 function alanTasi(s, id) {
   if (s.alan === id) return
   if (Pn.aktif === s.id) { const l = alanSekmeleri(s.alan).filter((x) => x !== s); if (l.length) sekmeSec(l.at(-1).id); else sekmeAc({ alan: s.alan }) }
@@ -1554,6 +1613,7 @@ app.whenReady().then(async () => {
   const eklentili = eklentiler.kur(session.fromPartition(NORMAL)).catch((e) => console.error('Eklentiler', e))
   const vekil = vpnUygula() // sekmelerden önce: açılışta IP sızmasın
   if (veri.ayarlar.vpn) await vekil
+  odak.kur()
   if (!uyg) acilis()
   await vekil
   cerezSupur().catch(() => {})
@@ -1568,7 +1628,9 @@ app.whenReady().then(async () => {
   // Liste okunana kadar site istekleri kendiliğinden bekler. Pencerenin çizilmesini geciktirmesin diye sona kalır.
   setImmediate(() => kalkan.yukle(listeGetir).then(bildir))
   setTimeout(() => {
-    yedek.baslat(); hesap.baslat(); guncelle.kur(); yeniGoster()
+    yedek.baslat(); hesap.baslat(); guncelle.kur(); yeniGoster(); fiyat.baslat()
+    setTimeout(() => kasa.haftalik(), 90000)
+    if (veri.ayarlar.arka === 'foto' && !veri.ayarlar.arkaRenk) { const g = nativeImage.createFromPath(path.join(app.getPath('userData'), 'arka.jpg')); if (!g.isEmpty()) { veri.ayarlar.arkaRenk = fotoRengi(g); bildir() } }
     if (yerles.yaninda) { siteUyg.onar(); if (!yerles.profil) { yerles.kisayolOnar(); varsayilan.onar().catch((e) => console.error('Kayıt', e.message)) } }
   }, 4000)
 })
@@ -1665,6 +1727,8 @@ function pencereAc({ gizli = false, geri = null, url = '', ust = su(), konum = n
   dinle('close', (e) => {
     const k = sekmeler.filter((s) => s.pen === p && s.pdf?.kirli)
     if (k.length && dialog.showMessageBoxSync(w, { type: 'question', buttons: ['Kaydetmeden kapat', 'Vazgeç'], defaultId: 1, cancelId: 1, noLink: true, message: 'Kaydedilmemiş PDF var. Pencere kapatılsın mı?', detail: k.map((s) => s.pdf.ad).join(', ') }) !== 0) { e.preventDefault(); return }
+    // Süren kayıt önce dosyaya tamamlanır.
+    if (kayit.suruyor() && !p.kayitBekle) { e.preventDefault(); p.kayitBekle = true; kayit.bekle().finally(() => { if (!w.isDestroyed()) w.close() }); return }
     if (!p.kapaniyor && !p.gizli) {
       const l = kalici(p)
       if (l.length && penler.length > 1) kapananlar.push({ ...konumu(p), sekmeler: l.map(sekmeKaydi) })
@@ -1684,7 +1748,7 @@ function pencereAc({ gizli = false, geri = null, url = '', ust = su(), konum = n
     p.katman.wc()?.close()
     sekmeler = sekmeler.filter((s) => s.pen !== p)
     pencereler.sil(p)
-    if (penler.length) { gizliTemizle(); bildir() }
+    if (penler.length) { gizliTemizle(); bildir() } else { ses.kapat(); isci.kapat() }
   })
   w.webContents.once('did-finish-load', () => hazirlik.then(icte(() => {
     if (w.isDestroyed()) return
@@ -1744,7 +1808,7 @@ function wcSekmeTamEkranCik() {
 app.on('window-all-closed', () => app.quit())
 let silindi = false
 app.on('will-quit', (e) => {
-  zeka.kapat()
+  zeka.kapat(); ses.kapat()
   vpn.kapat()
   if (silindi) return
   if (!veri.ayarlar.cikistaSil) { try { depo.yaz() } catch {} return }

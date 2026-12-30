@@ -7,10 +7,19 @@ window.camMotor = function (tuval) {
   const FS = `#version 300 es
 precision highp float;const int N=${N};
 uniform vec2 uB,uM;uniform vec4 uS[N];uniform vec4 uR[N];uniform vec4 uT[N];uniform int uN;
-uniform float uK,uG,uD,uL,uMod;uniform vec4 uP,uC;uniform vec3 uV;uniform sampler2D uX;out vec4 o;
+uniform float uK,uG,uD,uL,uMod;uniform vec4 uP,uC;uniform vec3 uV;uniform float uY;uniform sampler2D uX;out vec4 o;
 vec3 ark(vec2 p,float l){vec2 q=(p-uP.xy)/uP.zw;return textureLod(uX,clamp(q,uC.xy,uC.zw),max(0.,l+uL)).rgb;}
 float kutu(vec2 p,int i){vec4 s=uS[i];float r=uR[i].x;vec2 q=abs(p-s.xy)-s.zw+r;return min(max(q.x,q.y),0.)+length(max(q,0.))-r;}
 float D(vec2 p){float d=1e5;for(int i=0;i<uN;i++){float b=kutu(p,i);float k=min(uK,min(uS[i].z,uS[i].w)*1.1+1.);float h=max(k-abs(d-b),0.)/k;d=min(d,b)-h*h*k*.25;}return d;}
+// Yağmur: camda duran küçük boncuklar ve aşağı süzülen damlalar. Her damla altındaki görüntüyü ters büken küçük bir mercektir.
+vec3 rs(vec2 q){vec3 a=fract(vec3(q.xyx)*vec3(.1031,.1030,.0973));a+=dot(a,a.yxz+33.33);return fract((a.xxy+a.yzz)*a.zyx);}
+vec3 yag(vec2 p,float px){
+ vec2 g=p/(15.*px),k=floor(g),f=fract(g)-.5;vec3 h=rs(k);float y=fract(h.z+uY*.045),r=(.13+.2*h.x)*smoothstep(0.,.15,y)*smoothstep(1.,.7,y)*step(.42,h.y);
+ vec2 v=f-(h.xy-.5)*.4;float m=r>.01?smoothstep(r,r*.55,length(v)):0.;vec3 s=vec3(v/max(r,.01)*m,m);
+ float w=44.*px,b=170.*px,x=floor(p.x/w);vec3 c=rs(vec2(x,7.));float yy=p.y/b-uY*(.10+.12*c.x)+c.y*9.,n=floor(yy);vec3 e=rs(vec2(x,n+31.));
+ if(e.z>.45){float t=fract(yy),dy=(t-.72)*b,dx=(fract(p.x/w)-.5-(e.x-.5)*.5)*w+sin(p.y/(26.*px)+e.y*6.)*2.*px,R=(3.2+3.*e.y)*px;vec2 q=vec2(dx,dy*(dy>0.?1.:.62));float z=smoothstep(R,R*.6,length(q));s=mix(s,vec3(q/R*z,z),z);
+  float iz=smoothstep(R*.55,0.,abs(dx))*step(dy,0.)*smoothstep(-.62*b,0.,dy)*.35;s.x+=dx/R*iz*(1.-z);s.z=max(s.z,iz*.5);}
+ return s;}
 void main(){
  vec2 p=vec2(gl_FragCoord.x,uB.y-gl_FragCoord.y);float d=D(p),px=uD;
  if(d>17.*px){o=vec4(0);return;}
@@ -24,11 +33,14 @@ void main(){
   float t=clamp(-d/(23.*px),0.,1.),b=1.-sqrt(max(0.,1.-(1.-t)*(1.-t))),iz=smoothstep(0.,.75,t),al=1.;vec3 r;
   if(uMod>.5){r=mix(vec3(.065,.105,.12),vec3(.93,.96,.97),ac);al=uMod>1.5?1.:.86;}
   else{
+   vec3 yg=uY>0.?yag(p,px)*smoothstep(0.,.3,t):vec3(0);
    float bk=b*74.*px*uG,l=.9+log2(px)+(1.2+2.8*pn)*(1.-b);
-   r.r=ark(p-n*bk*.90,l).r;r.g=ark(p-n*bk,l).g;r.b=ark(p-n*bk*1.11,l).b;
+   l=mix(l,.6+log2(px),yg.z);vec2 yk2=yg.xy*30.*px;
+   r.r=ark(p-n*bk*.90-yk2,l).r;r.g=ark(p-n*bk-yk2,l).g;r.b=ark(p-n*bk*1.11-yk2,l).b;
    vec3 g=ark(p,6.+log2(px));float L=dot(g,vec3(.3,.59,.11)),lr=dot(r,vec3(.3,.59,.11));r=mix(vec3(lr),r,1.22);
    vec3 ko=mix(r,r*g*.4+vec3(.01,.03,.036),mix(.12,.62,smoothstep(.1,.6,L))*mix(.4,1.,iz)*mix(1.,1.3,pn))*mix(1.,.88,iz)+.018;
    vec3 ay=mix(r,vec3(1),mix(.16,.56,iz)+.22*pn*iz)*mix(vec3(.90,.955,.97),vec3(.975,.99,1.),iz);r=mix(ko,ay,ac);
+   {float eg=length(yg.xy);r+=yg.z*(.55*smoothstep(.25,.8,dot(yg.xy,vec2(-.55,-.83)))+.10*smoothstep(.3,.9,dot(yg.xy,vec2(.4,.9))))-yg.z*smoothstep(.55,1.,eg)*mix(.16,.26,ac);}
   }
   r=mix(r,r*.5+tn.rgb*mix(.42,.5,ac),tn.a*mix(1.,.7,iz*pn));
   vec2 LG=normalize(vec2(-.55,-.83)),LM=normalize(uM-p+.01);float yk=exp(-length(uM-p)/(260.*px));
@@ -164,7 +176,7 @@ void main(){
       }
       return t / n
     },
-    ciz({ l, dpr, fare, mod, renk, gecis }) {
+    ciz({ l, dpr, fare, mod, renk, gecis, yagmur }) {
       const B = [tuval.width, tuval.height], S = new Float32Array(N * 4), R = new Float32Array(N * 4), T = new Float32Array(N * 4)
       l = l.slice(0, N)
       let x0 = 1e5, y0 = 1e5, x1 = 0, y1 = 0
@@ -192,7 +204,7 @@ void main(){
       gl.viewport(0, 0, ...B)
       const s = alan || { x: 0, y: 0, w: B[0] / dpr, h: B[1] / dpr }, a = tw ? kapsam() : s
       gl.uniform2f(u.uB, ...B); gl.uniform2f(u.uM, fare.x * dpr, fare.y * dpr); gl.uniform4fv(u.uS, S); gl.uniform4fv(u.uR, R); gl.uniform4fv(u.uT, T); gl.uniform1i(u.uN, l.length)
-      gl.uniform1f(u.uK, 24 * dpr); gl.uniform1f(u.uD, dpr); gl.uniform1f(u.uG, 1); gl.uniform1f(u.uMod, mod === 'kapali' ? 2 : mod === 'sade' || !tw ? 1 : 0)
+      gl.uniform1f(u.uY, yagmur ? (performance.now() / 1000) % 3600 + 1 : 0); gl.uniform1f(u.uK, 24 * dpr); gl.uniform1f(u.uD, dpr); gl.uniform1f(u.uG, 1); gl.uniform1f(u.uMod, mod === 'kapali' ? 2 : mod === 'sade' || !tw ? 1 : 0)
       gl.uniform4f(u.uP, a.x * dpr, a.y * dpr, a.w * dpr, a.h * dpr); gl.uniform4f(u.uC, (s.x - a.x) / a.w + 0.002, (s.y - a.y) / a.h + 0.002, (s.x + s.w - a.x) / a.w - 0.002, (s.y + s.h - a.y) / a.h - 0.002); gl.uniform1f(u.uL, tw ? Math.log2(tw / (a.w * dpr)) : 0); gl.uniform3f(u.uV, ...renk)
       gl.drawArrays(gl.TRIANGLES, 0, 3)
     }

@@ -53,7 +53,7 @@ function siteRengi(url) {
 // Üst üste binen renkler yavaşça karışır, sekme değişince cam bir anda boyanmaz.
 function damlaRengi(i, d) {
   const s = i[0] === 's' && /^s\d+$/.test(i) ? D.sekmeler.find((x) => x.id === +i.slice(1)) : d.kart ? D.sekmeler.find((x) => x.id === d.kart) : aktif()
-  const r = i === 'tost' || i.startsWith('kt') ? null : siteRengi(s?.url), h = r ? [...r, /^s\d/.test(i) ? 0.42 : d.h.h > 260 && d.h.w > 200 ? 0.2 : 0.34] : [...(d.t || [0, 0, 0]).slice(0, 3), 0]
+  const r = i === 'tost' || i.startsWith('kt') ? null : siteRengi(s?.url), g = !r && i !== 'tost' && !i.startsWith('kt') && (gunRengi() || (arkaRengi()?.r && [...arkaRengi().r, 0.24])), h = r ? [...r, /^s\d/.test(i) ? 0.42 : d.h.h > 260 && d.h.w > 200 ? 0.2 : 0.34] : g || [...(d.t || [0, 0, 0]).slice(0, 3), 0]
   if (!d.t || d.t[3] < 0.01) d.t = [h[0], h[1], h[2], d.t?.[3] || 0]
   let surer = false
   for (let j = 0; j < 4; j++) { const f = h[j] - d.t[j]; if (Math.abs(f) > 0.004) { d.t[j] += azMi() ? f : f * 0.1; surer = true } else d.t[j] = h[j] }
@@ -89,7 +89,7 @@ IKON.buyuyen = 'M10 14l9-9M13 5h6v6M5 19h.01'
 // İçerikleri paneller.js çizer. Sol kenardaki simge kapsülü panele bir damlayla bağlanır, damla açık bölüme kayar.
 let panel = null, panelKay = 0
 const sekmeAdi = ad
-const BOLUM = [['sekmeler', 'sekmeler', 'Sekmeler'], ['yerimleri', 'yildiz', 'Yer imleri ve okuma listesi'], ['gecmis', 'saat', 'Geçmiş'], ['indirilenler', 'indir', 'İndirilenler'], ['notlar', 'not', 'Notlar'], ['sifreler', 'anahtar', 'Şifreler'], ['gorevler', 'nabiz', 'Görev yöneticisi'], ['ayarlar', 'ayar', 'Ayarlar']]
+const BOLUM = [['sekmeler', 'sekmeler', 'Sekmeler'], ['yerimleri', 'yildiz', 'Yer imleri ve okuma listesi'], ['gecmis', 'saat', 'Geçmiş'], ['indirilenler', 'indir', 'İndirilenler'], ['notlar', 'not', 'Notlar'], ['sifreler', 'anahtar', 'Şifreler'], ['fiyat', 'etiket', 'Fiyat takibi'], ['gorevler', 'nabiz', 'Görev yöneticisi'], ['ayarlar', 'ayar', 'Ayarlar']]
 const pnl = el('div', { id: 'pnl' }, el('div', { id: 'panelBas' }, el('h2', { id: 'panelAd' }), dugme('kapat', 'Kapat (Esc)', () => panelAc(null), 'cd')), el('div', { id: 'panelIc' }))
 document.body.append(pnl)
 $('panelIc').onscroll = (e) => { if (pnl.parentElement !== document.body) panelKay = e.target.scrollTop }
@@ -163,9 +163,10 @@ function kartDamla() {
   let y = ay('duzen') === 'damla' && !perde && st.my * H < 150 ? 96 : 26, ys = 52
   const l = []
   if (cubukVar()) y += 46
-  for (const yer of ['soru', 'kutu', 'popup', 'yeni', 'liste']) {
+  for (const yer of ['soru', 'kutu', 'odak', 'fiyat', 'sizinti', 'popup', 'yeni', 'liste']) {
     const b = kartlarA[yer]
-    if (!b) continue
+    // Sağdaki kart, aynı yerde açılan kutu ya da panel kapanana kadar bekler.
+    if (!b || (b.sagda && (panelVar() || (acik && st.capa === 'pencere')))) continue
     const w = b.e.offsetWidth + 16, h = b.e.offsetHeight + 16
     if (h < 40) continue
     // Şifre ve adres önerileri, yazılan kutunun hemen altında açılır. Altta yer yoksa üstüne çıkar.
@@ -256,7 +257,7 @@ const sabitKarti = (s) => [el('button', { type: 'button', className: 'uzun', tit
 const kartAnahtar = (s) => ad(s) + simgeAnahtar(s) + s.resim
 
 // ---------- Ortak damlalar ----------
-const ARAC = [['yildiz', 'Yer imleri', () => P.yap('panelAc', 'yerimleri')], ['indir', 'İndirme', () => P.yap('panelAc', 'indirilenler')], ['saat', 'Geçmiş', () => P.yap('panelAc', 'gecmis')], ['not', 'Notlar', () => P.yap('panelAc', 'notlar')], ['anahtar', 'Şifreler', () => P.yap('panelAc', 'sifreler')], ['oyun', 'Eğlence', (c) => ac('eglence', { capa: c })], ['yardimci', 'Yardımcı', () => zekaAc()], ['hareket', 'Hareketler', () => P.yap('panelAc', 'ayarlar:hareketler')], ['ayar', 'Ayarlar', () => P.yap('panelAc', 'ayarlar')], ['menu', 'Daha', (c) => ac('menu', { capa: c })]]
+const ARAC = [['yildiz', 'Yer imleri', () => P.yap('panelAc', 'yerimleri')], ['indir', 'İndirme', () => P.yap('panelAc', 'indirilenler')], ['saat', 'Geçmiş', () => P.yap('panelAc', 'gecmis')], ['not', 'Notlar', () => P.yap('panelAc', 'notlar')], ['anahtar', 'Şifreler', () => P.yap('panelAc', 'sifreler')], ['oyun', 'Eğlence', (c) => ac('eglence', { capa: c })], ['yardimci', 'Yardımcı', () => zekaAc()], ['odak', 'Odak modu', () => P.yap('odakKutu')], ['etiket', 'Fiyat takibi', () => P.yap('panelAc', 'fiyat')], ['hareket', 'Hareketler', () => P.yap('panelAc', 'ayarlar:hareketler')], ['ayar', 'Ayarlar', () => P.yap('panelAc', 'ayarlar')], ['menu', 'Daha', (c) => ac('menu', { capa: c })]]
 // Sağa sabitlenen uygulamanın yanında sayfa daralır, yoksa uygulama sayfanın üstünde yüzer.
 const sagaSabitle = () => P.yap('ayar', { ad: 'eglenceYeri', deger: 'yan' })
 const aracCalistir = (a) => { const c = st.capa; if (!['Daha', 'Eğlence'].includes(a[1])) kapa(); a[2](c) }
@@ -271,7 +272,7 @@ TUR.video = [330, () => {
       v.gucOlur ? satir('Ses yükseltme', 'Çok yükseltirsen hoparlör zorlanabilir.', dilim([[1, 'Normal'], [1.5, '%150'], [2, '%200'], [3, '%300']], yakin([1, 1.5, 2, 3], v.guc), (x) => P.yap('videoGuc', x), 'Ses yükseltme')) : el('p', { className: 'aciklama' }, 'Bu sitenin sesi yükseltilemiyor.')]))
     uygula()
   })
-  return [ic, cizgi(), anahtarSatiri('Sponsorlu kısımları atla', 'YouTube videolarında kendiliğinden geçer.', ay('sponsorAtla'), () => P.yap('ayar', { ad: 'sponsorAtla', deger: !ay('sponsorAtla') }))]
+  return [ic, cizgi(), madde('altyazi', ssV.altyazi ? 'Altyazıyı kapat' : 'Canlı altyazı', () => { kapa(); P.yap('altyazi') }, { alt: 'Konuşmayı yazıya çevirir. Ses bu bilgisayarda kalır.', kapali: !aktif()?.url }), anahtarSatiri('Sponsorlu kısımları atla', 'YouTube videolarında kendiliğinden geçer.', ay('sponsorAtla'), () => P.yap('ayar', { ad: 'sponsorAtla', deger: !ay('sponsorAtla') }))]
 }]
 // Profiller ve hesap: liste, yeni profil, profil düzenleme, hesap açma, giriş ve parola değiştirme aynı kutuda
 TUR.profil = [324, () => {
@@ -375,7 +376,7 @@ function sabitler() {
   const e = camEklenti(), u = camUyg(), w = 166 + (e ? (e.length + 1) * 36 : 0) + u.length * 36
   // Sağa sabitli uygulamanın üstü bu çubuğa ayrılmıştır, sığıyorsa hep orada durur.
   const yanda = D.eglence.acik && !yuzenUyg() && w < 340
-  if (perde || st.ust || yanda || (!s?.url && !st.mod) || s?.hata || st.capa === 'pencere') {
+  if (perde || st.ust || yanda || (!s?.url && !st.mod) || s?.hata || s?.odakta || st.capa === 'pencere') {
     l.push({ id: 'pencere', x: W - 4 - w / 2, y: 21, w, h: 38, r: 19, anahtar: 'p' + buyuk + !!e + (st.mod === 'eklentiler') + (e || []).map((x) => x.id + x.rozet + x.simge).join() + '|' + D.eglence.acik + u.map((x) => [x.id, x.calisiyor, x.izinGerek, x.ikon?.length].join()).join('|'), ic: () => {
       const tut = el('div', { className: 'tutamak', role: 'button', 'aria-label': 'Menü', title: 'Menü. Sürükleyince pencere taşınır.', onclick: (e) => { if (Math.hypot(e.screenX - tut.bx, e.screenY - tut.by) < 5) degis('araclar', { capa: 'pencere' }) }, ondblclick: () => P.yap('pencere', 'buyut') }, el('i'), el('i'), el('i'))
       tut.onpointerdown = (e) => { if (e.button) return; tut.bx = e.screenX; tut.by = e.screenY; tut.setPointerCapture(e.pointerId); P.yap('pencereSurukle', true) }
@@ -389,6 +390,7 @@ function sabitler() {
   if (cubukVar()) l.push(cubukDamla())
   if (st.bul) l.push(bulDamla())
   if (st.zk && !perde) l.push(zekaDamla())
+  l.push(...ekDamlalar())
   if (!perde && yandaUyg() && !(acik && st.capa === 'pencere')) l.push(...yandaDamla(yandaUyg()))
   if (acik && st.capa === 'yi') l.push(kutuDamla('yi', st.klasorX - 20, 46, false, true))
   else if (acik && st.capa) { const r = st.capa === 'yuz' && yu && yuzYer(); l.push(st.capa === 'md' && st.medya ? kutuDamla('md', damlalar.get('md')?.h.x || W - 180, 56) : r ? kutuDamla('yb', r.x + 170, r.y - 2) : kutuDamla('pencere', W - 180, 48)) }
@@ -524,8 +526,8 @@ const KAVRAM = {
     const yon = alt ? -1 : 1
     if (m === 'sekme') l.push(...kartlar(cx, cy, yon))
     if (m === 'arac') {
-      const n = ARAC.length, bx = sinir(cx, n * 42 + 10, W - n * 42 - 10)
-      ARAC.forEach((a, i) => { const t = (i - (n - 1) / 2) / ((n - 1) / 2); l.push({ id: 'm' + i, ana: 'ana', bekle: Math.abs(i - (n - 1) / 2) * 12, x: bx + (i - (n - 1) / 2) * 84, y: cy + yon * (92 + (1 - t * t) * 44), w: 78, h: 78, anahtar: a[1], ic: () => el('button', { type: 'button', className: 'kucukad', onclick: () => aracCalistir(a) }, ikon(a[0]), a[1]) }) })
+      const n = ARAC.length, ad = Math.min(84, (W - 20) / n), bx = sinir(cx, n * ad / 2 + 10, W - n * ad / 2 - 10)
+      ARAC.forEach((a, i) => { const t = (i - (n - 1) / 2) / ((n - 1) / 2); l.push({ id: 'm' + i, ana: 'ana', bekle: Math.abs(i - (n - 1) / 2) * 12, x: bx + (i - (n - 1) / 2) * ad, y: cy + yon * (92 + (1 - t * t) * 44), w: ad - 6, h: 78, anahtar: a[1], ic: () => el('button', { type: 'button', className: 'kucukad', onclick: () => aracCalistir(a) }, ikon(a[0]), a[1]) }) })
     }
     if (acik && m) l.push(kutuDamla('ana', m === 'site' ? cx - w / 2 + 170 : cx + w / 2 - 170, cy + yon * 40, alt))
     return l
@@ -748,21 +750,21 @@ function adim(t) {
 let sonUst = 'null'
 function cizim() {
   let surer = false
-  const l = []
+  const l = [], gun = gunEsik()
   for (const [i, d] of damlalar) {
     if (d.c.w < 2 || d.c.h < 2) continue
     if (damlaRengi(i, d)) surer = true
     const L = motor.isik(d.c)
-    if (d.ak === undefined) { d.ak = L > 0.55; d.a = +d.ak } else if (d.ak ? L < 0.45 : L > 0.6) d.ak = !d.ak
+    if (d.ak === undefined) { d.ak = L > 0.55 + gun; d.a = +d.ak } else if (d.ak ? L < 0.45 + gun : L > 0.6 + gun) d.ak = !d.ak
     d.a += (+d.ak - d.a) * (azMi() ? 1 : 0.16)
     if (Math.abs(d.ak - d.a) > 0.01) surer = true; else d.a = +d.ak
     d.el.classList.toggle('acikZemin', d.ak)
     l.push({ ...d.c, a: d.a, t: d.t })
   }
   // Sayfa bütün pencereyi kaplamıyorsa kalan şeritler sayfanın rengini alır.
-  const u = JSON.stringify(aktif()?.url && !aktif().hata && (cubukVar() || yandaUyg()) ? motor.ustRenk() : null)
+  const u = JSON.stringify(aktif()?.url && !aktif().hata && !aktif().odakta && (cubukVar() || yandaUyg()) ? motor.ustRenk() : null)
   if (u !== sonUst) { sonUst = u; P.yap('ustRenk', JSON.parse(u)) }
-  motor.ciz({ l, dpr, fare, mod: ay('cam'), renk, gecis })
+  motor.ciz({ l, dpr, fare, mod: ay('cam'), renk, gecis, yagmur: yagmurlu() })
   return surer
 }
 // Ekran kartı görüntüyü düşürürse cam boş kalır, sayfa baştan kurulur.
@@ -976,7 +978,7 @@ P.dinle('durum', () => {
   for (const i of resimler.keys()) if (!D.sekmeler.some((x) => x.id === i)) resimler.delete(i)
   const c = new OffscreenCanvas(1, 1).getContext('2d')
   c.fillStyle = getComputedStyle(document.body).getPropertyValue('--vurguDuz') || '#f3b36a'
-  const [, , v0] = RENKLER[D.alanlar.find((a) => a.id === D.alan)?.renk] || RENKLER.alaca
+  const v0 = arkaRengi()?.v ?? (RENKLER[D.alanlar.find((a) => a.id === D.alan)?.renk] || RENKLER.alaca)[2]
   c.fillStyle = `oklch(.78 .15 ${v0})`; c.fillRect(0, 0, 1, 1)
   renk = [...c.getImageData(0, 0, 1, 1).data].slice(0, 3).map((x) => x / 255)
   document.documentElement.style.setProperty('--v', v0)
