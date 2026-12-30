@@ -1,0 +1,12 @@
+node_modules/
+dist/
+Veriler/
+Profiller/
+Yedekler/
+zeka/
+taslaklar/
+sunucu/
+src/hesap-sunucu.json
+yeni-yer.json
+*.log
+.env*

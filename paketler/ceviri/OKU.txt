@@ -1,0 +1,2 @@
+motor.js ve motor.wasm: @browsermt/bergamot-translator 0.4.9, Mozilla Public License 2.0, https://github.com/browsermt/bergamot-translator
+en-tr: Mozilla Firefox çeviri modeli 1.0, Mozilla Public License 2.0, https://github.com/mozilla/firefox-translations-models

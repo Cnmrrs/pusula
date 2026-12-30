@@ -1,0 +1,5 @@
+- Yardımcı: tarayıcıda senin yerine arar, okur ve tıklar (Ctrl+Shift+Y)
+- Pop-up engelleyici: sen tıklamadan açılan pencereler durur
+- Otomatik güncelleme ve bu “Neler yeni” kutusu
+- Medya oynatıcıda küçük pencere düğmesi
+- Daha hızlı açılış

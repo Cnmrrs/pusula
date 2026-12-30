@@ -1,0 +1,1 @@
+{ "name": "adm-zip", "version": "99.0.0", "description": "Pusula'nın güvenli zip açıcısı: adm-zip yerine, yalnızca extractAllTo", "main": "index.js", "license": "MIT" }

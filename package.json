@@ -1,0 +1,77 @@
+{
+  "name": "pusula",
+  "productName": "Pusula",
+  "version": "1.0.0",
+  "description": "Reklamsız, gizliliğe önem veren Türkçe web tarayıcısı",
+  "main": "src/main.js",
+  "private": true,
+  "scripts": {
+    "postinstall": "install-electron && node araclar/kur.js",
+    "start": "electron .",
+    "paket": "electron-builder --win --x64 --publish never",
+    "yayin": "electron-builder --win --x64 --publish always"
+  },
+  "dependencies": {
+    "@ghostery/adblocker": "^2.20.3",
+    "@mozilla/readability": "^0.6.0",
+    "@pdf-lib/fontkit": "^1.1.1",
+    "adm-zip": "file:paketler/guvenli-zip",
+    "electron-chrome-extensions": "^4.10.0",
+    "electron-chrome-web-store": "^0.13.0",
+    "electron-updater": "6.8.11",
+    "pdf-lib": "^1.17.1",
+    "pdfjs-dist": "^6.5.438"
+  },
+  "devDependencies": {
+    "electron": "^45.8.2",
+    "electron-builder": "26.18.0"
+  },
+  "overrides": {
+    "adm-zip": "$adm-zip"
+  },
+  "author": "Cnmrrs",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Cnmrrs/pusula.git"
+  },
+  "build": {
+    "appId": "Pusula.Tarayici",
+    "productName": "Pusula",
+    "asar": false,
+    "npmRebuild": false,
+    "artifactName": "Pusula-Kurulum.${ext}",
+    "files": [
+      "src/**",
+      "ui/**",
+      "liste/**",
+      "paketler/**",
+      "tor-paketi/**",
+      "package.json",
+      "node_modules/**",
+      "!**/*.map",
+      "!**/*.d.ts"
+    ],
+    "win": {
+      "target": "nsis",
+      "icon": "ui/pusula.ico"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "deleteAppDataOnUninstall": false,
+      "installerLanguages": [
+        "tr_TR"
+      ],
+      "language": "1055"
+    },
+    "releaseInfo": {
+      "releaseNotesFile": "surum-notu.md"
+    },
+    "publish": {
+      "provider": "github",
+      "owner": "Cnmrrs",
+      "repo": "pusula",
+      "releaseType": "release"
+    }
+  }
+}

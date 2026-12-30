@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>PDF</title>
+<link rel="stylesheet" href="/ui/stil.css">
+<link rel="stylesheet" href="/pdfjs/web/pdf_viewer.css">
+<link rel="stylesheet" href="/pdf.css">
+</head>
+<body>
+<header id="cubukPdf" role="toolbar" aria-label="PDF araçları">
+  <button id="sayfaAc" class="dugme" title="Sayfa küçük resimleri"></button>
+  <div id="araclar"></div>
+  <div id="secenek"></div>
+  <span class="esnek"></span>
+  <div id="yakin"><button id="kucult" class="dugme" title="Uzaklaştır (Ctrl+-)"></button><button id="oran" title="Genişliğe sığdır"></button><button id="buyut" class="dugme" title="Yakınlaştır (Ctrl++)"></button></div>
+  <button id="geriAl" class="dugme" title="Geri al (Ctrl+Z)"></button>
+  <button id="yinele" class="dugme" title="Yinele (Ctrl+Y)"></button>
+  <button id="yazdir" class="dugme" title="Yazdır (Ctrl+P)"></button>
+  <button id="farkli" class="dugme" title="Farklı kaydet (Ctrl+Shift+S)"></button>
+  <button id="kaydet" class="ana">Kaydet</button>
+</header>
+<div id="govdePdf">
+  <aside id="kucukler" aria-label="Sayfalar"><div id="kucukListe"></div>
+    <div id="kucukAlt"><button id="bosSayfa" class="ikincil">Boş sayfa</button><button id="pdfEkle" class="ikincil">PDF ekle</button></div></aside>
+  <div id="alan"><div id="viewerContainer" tabindex="0"><div id="viewer" class="pdfViewer"></div></div><p id="bilgi" role="status" hidden></p></div>
+</div>
+<dialog id="pencere"></dialog>
+<div id="baski"></div>
+<input id="resimSec" type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/bmp" hidden>
+<input id="pdfSec" type="file" accept="application/pdf,.pdf" hidden>
+<script src="/ui/ortak.js"></script>
+<script type="module" src="/duzenle.mjs"></script>
+</body>
+</html>

@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src https: data: crx:">
+<title>Pusula</title>
+<link rel="stylesheet" href="stil.css">
+</head>
+<body>
+<div id="acilis" aria-hidden="true"><svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="27"/><path d="M32 12l7 20-7 20-7-20z"/></svg></div>
+<nav id="cubuk" aria-label="Yer imleri çubuğu" hidden></nav>
+<div id="govde">
+  <div id="orta">
+    <form id="bulKutusu" hidden>
+      <input id="bulMetin" type="text" placeholder="Sayfada bul" aria-label="Sayfada bul">
+      <span id="bulSonuc" aria-live="polite"></span>
+      <button type="button" id="bulGeri" class="dugme" data-ikon="yukari" title="Önceki"></button>
+      <button type="submit" class="dugme" data-ikon="asagi" title="Sonraki"></button>
+      <button type="button" id="bulKapat" class="dugme" data-ikon="kapat" title="Kapat (Esc)"></button>
+    </form>
+    <main id="sayfalar"></main>
+  </div>
+  <section id="sag" hidden>
+    <div id="sagKenar" title="Sürükle: genişlik ayarla"></div>
+    <nav id="rayAlt" aria-label="Paneller">
+      <button data-panel="sekmeler" data-ikon="sekmeler" title="Sekmeler (Ctrl+Shift+A)"></button>
+      <button data-panel="yerimleri" data-ikon="yildiz" title="Yer imleri ve okuma listesi"></button>
+      <button data-panel="notlar" data-ikon="not" title="Notlar"></button>
+      <button data-panel="sifreler" data-ikon="anahtar" title="Şifreler"></button>
+      <button data-panel="gecmis" data-ikon="saat" title="Geçmiş (Ctrl+H)"></button>
+      <button data-panel="indirilenler" data-ikon="indir" title="İndirilenler (Ctrl+J)"></button>
+      <button data-panel="eglence" data-ikon="oyun" title="Eğlence ve uygulamalar"></button>
+      <button data-panel="ayarlar" data-ikon="ayar" title="Ayarlar"></button>
+      <button id="panelKapat" data-ikon="kapat" title="Paneli kapat"></button>
+    </nav>
+    <browser-action-list id="eklentiler" partition="persist:pusula" alignment="bottom right" hidden></browser-action-list>
+    <section id="uyg" hidden>
+      <div id="uygBas"></div>
+      <div id="uygIc"></div>
+    </section>
+    <aside id="panel" hidden>
+      <div id="panelBas"><h2 id="panelAd"></h2></div>
+      <div id="panelIc"></div>
+    </aside>
+  </section>
+</div>
+<div id="kurulum" hidden></div>
+<script src="ortak.js"></script>
+<script src="sahne.js"></script>
+<script src="oyun.js"></script>
+<script src="kartlar.js"></script>
+<script src="paneller.js"></script>
+<script src="hareket.js"></script>
+<script src="kurulum.js"></script>
+<script src="arayuz.js"></script>
+</body>
+</html>
